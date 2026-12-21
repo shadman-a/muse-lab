@@ -5,3 +5,7 @@ data/
 *.npz
 *.npy
 .DS_Store
+
+# Browser EEG exports
+muse-muse-*.json
+muse-demo-*.json

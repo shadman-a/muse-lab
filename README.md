@@ -2,7 +2,15 @@
 
 A local, exploratory experiment to see whether a Muse 2 EEG headband can distinguish your silently thought YES and NO. No LLM or cloud service receives your biometric data.
 
-## Mac setup
+## Chrome web version
+
+Open https://muse-lab.hdhqqrc6jb.workers.dev in desktop Chrome. No backend or Python installation is required. Power on the Muse 2, close any competing Muse phone app, click **Connect Muse**, and select your headset in Chrome’s Bluetooth picker. Grant macOS Bluetooth permissions if prompted. Four EEG traces will appear; alternatively, choose **Try demo** for synthetic signals.
+
+The browser version has a 24-trial randomized YES/NO collection experiment and local JSON export. Each recorded notification includes channel, 16-bit packet sequence, browser-relative arrival time, and 12 decoded samples in microvolts. Arrival timestamps are not exact acquisition times; use packet indices to align data. Browser exports are distinct from the Python NPZ pipeline. No EEG or personal data is uploaded to Cloudflare. The public static site contains no backend.
+
+Local development: `python3 -m http.server 8765 --bind 127.0.0.1 --directory web`, then open `http://localhost:8765` in Chrome. Run the protocol and fake Bluetooth tests with `node web-test.mjs`. Protocol reference: https://github.com/urish/muse-js and https://github.com/alexandrebarachant/muse-lsl.
+
+## Python Mac setup (alternative)
 
 Charge the Muse 2, put it on, turn it on, and make sure the phone's Muse app is disconnected. Do not manually pair it in macOS Bluetooth settings unless required by your device. The BrainFlow library connects over BLE itself. If you see a macOS Bluetooth permission prompt, allow Terminal (or your terminal app) to access Bluetooth.
 
