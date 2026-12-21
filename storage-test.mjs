@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {saveRecording,listRecordings,filename} from './web/storage.js';
+const cache=new Map();
+globalThis.localStorage={setItem:(key,value)=>cache.set(key,value),getItem:key=>cache.get(key),key:i=>[...cache.keys()][i],get length(){return cache.size;}};
+const s={started_at:'2026-12-21T14:00:00.000Z',source:'muse',trials:[{trial:1,packets:[{samples_uv:[1,2]}]}]};
+assert.equal(await saveRecording(s),true);
+s.trials.push({trial:2,packets:[]});
+assert.equal(await saveRecording(s),true);
+const r=await listRecordings();
+assert.equal(r.length,1);assert.equal(r[0].trials.length,2);
+assert.equal(filename(r[0]),'muse-muse-2026-12-21T14-00-00.000Z.json');
+s.trials.length=0;assert.equal((await listRecordings())[0].trials.length,2);
+delete globalThis.localStorage;assert.equal(await saveRecording(s),false);
+console.log('Local storage backup fallback, restore, session update and error tests passed.');

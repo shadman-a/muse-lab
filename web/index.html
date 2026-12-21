@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#f6f5f1"><title>Muse Lab</title><link rel="stylesheet" href="/style.css"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#f6f5f1"><title>Muse Lab</title><link rel="stylesheet" href="/style.css?v=3"></head>
 <body>
-<header><div class="brand"><div class="brand-mark" aria-hidden="true">∿</div><div><strong>Muse Lab</strong><span>EEG workspace · v0.2</span></div></div><div id="badge" role="status"><i></i><span id="status">Disconnected</span></div></header>
+<header><div class="brand"><div class="brand-mark" aria-hidden="true">∿</div><div><strong>Muse Lab</strong><span>EEG workspace · v0.3</span></div></div><div id="badge" role="status"><i></i><span id="status">Disconnected</span></div></header>
 <main>
   <div class="intro"><div><h1>Signal monitor</h1><p>Connect Muse 2 and capture raw brain activity.</p></div><div class="actions"><button id="demo" class="secondary">Try demo</button><button id="connect" class="primary">Connect Muse</button><button id="scanAll" class="secondary">Scan all devices</button><button id="disconnect" class="secondary" disabled>Disconnect</button></div></div>
   <div id="message" class="notice" role="status">Power on your Muse 2 and disconnect it from the phone app. Your browser will ask you to choose a Bluetooth device.</div>
@@ -13,7 +13,17 @@
   <div class="trial" aria-live="polite"><span id="trialPhase">READY</span><strong id="cue">+</strong><span id="trialCount">24 trials · ~3 minutes</span></div>
   <div class="progress"><div id="progress"></div></div>
   <button class="primary wide" id="start" disabled>Start experiment</button><button class="secondary wide" id="stop" disabled>Stop experiment</button><button class="secondary wide" id="export" disabled>Export trials (JSON)</button>
+  <select id="saved" class="archive" aria-label="Saved recordings" disabled><option value="">Saved recordings</option></select>
+  <p id="backupInfo" class="muted">Trials are backed up privately on this device.</p>
+  <div id="exportPanel" class="export-panel" hidden>
+  <h2>Export recording</h2><p id="exportFeedback" role="status"></p>
+  <button id="shareFile" class="primary wide">Share JSON file</button>
+  <button id="copyData" class="secondary wide">Copy JSON</button>
+  <button id="downloadFile" class="secondary wide">Download JSON</button>
+  <textarea id="exportText" readonly aria-label="Raw recording JSON"></textarea>
+  <button id="closeExport" class="secondary wide">Close export</button>
+  </div>
   <p id="sessionInfo" class="muted">Connect a headset or use demo mode to begin.</p></section>
   </aside></div>
-  <footer>Local by design. EEG stays in browser memory until you export it. <a href="https://github.com/shadman-a/muse-lab" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a></footer>
-</main><script type="module" src="/app.js?v=2"></script></body></html>
+  <footer>Local by design. EEG is backed up only in this browser until you export it. <a href="https://github.com/shadman-a/muse-lab" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a></footer>
+</main><script type="module" src="/app.js?v=3"></script></body></html>

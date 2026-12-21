@@ -1,4 +1,5 @@
 import { MuseConnection, CHANNELS, HZ, packetGap } from './muse.js?v=2';
+import {saveRecording,listRecordings,filename} from './storage.js?v=3';
 const $=id=>document.getElementById(id);
 const colors=['#327457','#345c9c','#ad783b','#9472a8'];
 const channels=CHANNELS.map((name,i)=>({name,color:colors[i],data:[],index:null,packets:0,lost:0,last:0}));
@@ -8,6 +9,7 @@ for(const [i,ch] of channels.entries()){
   el.querySelector('.dot').style.backgroundColor=ch.color;
   $('traces').append(el);
 }
+let savedSessions=[],backupQueue=Promise.resolve();
 let connection=null, demoTimer=null, timeoutTimer=null, status='disconnected',mode=null,session=null,trial=null,runToken=0,phase='idle',captureStart=0,trialActive=false;
 function setStatus(next,text){
   status=next;$('status').textContent=next==='streaming'?(mode==='demo'?'Synthetic demo':'Live EEG'):next.charAt(0).toUpperCase()+next.slice(1);
@@ -17,7 +19,7 @@ function setStatus(next,text){
   $('connect').disabled=active||!navigator.bluetooth;$('scanAll').disabled=active||!navigator.bluetooth;$('demo').disabled=active;
   $('disconnect').disabled=!['connecting','streaming'].includes(next);
   $('start').disabled=next!=='streaming'||trialActive;$('stop').disabled=!trialActive;
-  $('export').disabled=trialActive||!session?.trials.length;
+  $('export').disabled=trialActive||!session?.trials.length;$('saved').disabled=trialActive||savedSessions.length===0;
 }
 function reset(){
   channels.forEach(c=>Object.assign(c,{data:[],index:null,packets:0,lost:0,last:0}));
@@ -98,29 +100,78 @@ function show(phaseText,cue,count){$('trialPhase').textContent=phaseText;$('cue'
 function stopExperiment(msg='Experiment stopped. Completed trials available to export.'){
   runToken++;trialActive=false;phase='idle';trial=null;
   show('STOPPED','+',session?.trials.length+' completed');$('sessionInfo').textContent=msg;
-  $('start').disabled=status!=='streaming';$('stop').disabled=true;$('export').disabled=!session?.trials.length;
+  $('start').disabled=status!=='streaming';$('stop').disabled=true;$('export').disabled=!session?.trials.length;$('saved').disabled=!savedSessions.length;
 }
 async function experiment(){
   if(trialActive||status!=='streaming')return;
-  if(session?.trials.length&&!confirm('Start a new session? Export the current session first if you want to keep it.'))return;
+  if(session?.trials.length&&!confirm('Start a new session? Earlier completed trials remain in saved recordings if local backup succeeded.'))return;
   trialActive=true;const token=++runToken;const labels=Array.from({length:24},(_,i)=>i<12?'YES':'NO');
   for(let i=labels.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[labels[i],labels[j]]=[labels[j],labels[i]];}
+  $('backupInfo').textContent='Completed trials will be backed up on this device.';
   session={format:'muse-lab-v0',started_at:new Date().toISOString(),source:mode,sample_rate_hz:HZ,channels:CHANNELS,protocol:{cue_ms:1500,settle_ms:1250,capture_ms:4000,rest_ms:1500},trials:[]};
-  $('start').disabled=true;$('stop').disabled=false;$('export').disabled=true;$('progress').style.width='0%';$('sessionInfo').textContent='Keep your eyes open and gaze steady. Think silently, no deliberate movement.';
+  $('start').disabled=true;$('stop').disabled=false;$('export').disabled=true;$('saved').disabled=true;$('progress').style.width='0%';$('sessionInfo').textContent='Keep your eyes open and gaze steady. Think silently, no deliberate movement.';
   for(let i=0;i<labels.length;i++){
     const count='Trial '+(i+1)+' of '+labels.length;
     phase='cue';show('THINK',labels[i],count);await sleep(1500);if(token!==runToken)return;
     show('KEEP THINKING','+',count);phase='settle';await sleep(1250);if(token!==runToken)return;
     trial={trial:i+1,label:labels[i],packets:[]};captureStart=performance.now();phase='capture';await sleep(4000);if(token!==runToken)return;
-    phase='rest';session.trials.push(trial);trial=null;$('progress').style.width=((i+1)/labels.length*100)+'%';show('REST','·',count);await sleep(1500);if(token!==runToken)return;
+    phase='rest';session.trials.push(trial);queueBackup(session);trial=null;$('progress').style.width=((i+1)/labels.length*100)+'%';show('REST','·',count);await sleep(1500);if(token!==runToken)return;
   }
-  phase='idle';trialActive=false;show('COMPLETE','✓','24 of 24 trials');$('sessionInfo').textContent='Export your raw trials. Collect another independent session later for evaluation.';$('start').disabled=status!=='streaming';$('stop').disabled=true;$('export').disabled=false;
+  phase='idle';trialActive=false;show('COMPLETE','✓','24 of 24 trials');$('sessionInfo').textContent='Export your raw trials. Your completed trials are backed up when local storage is available.';$('start').disabled=status!=='streaming';$('stop').disabled=true;$('export').disabled=false;$('saved').disabled=!savedSessions.length;
+}
+async function refreshArchive(restore=false){
+  const latest=await listRecordings();savedSessions=latest;
+  const selector=$('saved');selector.replaceChildren(new Option('Saved recordings ('+latest.length+')',''));
+  for(const s of latest)selector.add(new Option(new Date(s.started_at).toLocaleString()+' · '+s.source+' · '+s.trials.length+' trials',s.started_at));
+  selector.disabled=trialActive||latest.length===0;
+  if(restore&&!session&&latest.length){restoreRecording(latest[0]);}
+  else if(session)selector.value=session.started_at;
+}
+function restoreRecording(s){
+  if(!s||trialActive)return;
+  session=s;show('RESTORED','✓',s.trials.length+' saved trials');
+  $('progress').style.width=Math.min(100,s.trials.length/24*100)+'%';
+  $('sessionInfo').textContent='Restored a recording from private local storage.';
+  $('backupInfo').textContent=s.trials.length+' completed trials saved on this device.';
+  $('saved').value=s.started_at;$('export').disabled=false;
+}
+function queueBackup(s){
+  // Snapshot synchronously; write one backup at a time in completion order.
+  const snapshot=JSON.parse(JSON.stringify(s));
+  backupQueue=backupQueue.catch(()=>{}).then(async()=>{
+    const ok=await saveRecording(snapshot);
+    if(session?.started_at===snapshot.started_at)$('backupInfo').textContent=ok?snapshot.trials.length+' completed trials backed up locally.':'Local backup failed. Export or copy before closing this tab.';
+    if(ok)await refreshArchive();
+  });
 }
 function exportTrials(){
   if(!session?.trials.length||trialActive)return;
-  const blob=new Blob([JSON.stringify(session)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
-  a.href=url;a.download='muse-'+session.source+'-'+session.started_at.replaceAll(':','-')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  const json=JSON.stringify(session),name=filename(session);
+  const dialog=$('exportPanel');dialog.hidden=false;
+  $('exportText').value=json;$('exportFeedback').textContent=session.trials.length+' completed trials · '+Math.round(new Blob([json]).size/1024)+' KB';
+  $('exportPanel').scrollIntoView({block:'nearest',behavior:'smooth'});
+  $('shareFile').onclick=async()=>{
+    try{
+      const file=new File([json],name,{type:'application/json'});
+      if(!navigator.share||(navigator.canShare&&!navigator.canShare({files:[file]})))throw new Error('File sharing is unavailable');
+      await navigator.share({files:[file],title:'Muse Lab recording'});
+      $('exportFeedback').textContent='Share sheet closed. Check the destination you selected.';
+    }catch(e){$('exportFeedback').textContent=(e?.name==='AbortError'?'Sharing canceled.':'File sharing unavailable. Try Copy JSON or select the text.');}
+  };
+  $('downloadFile').onclick=()=>{
+    const blob=new Blob([json],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download=name;a.style.display='none';document.body.append(a);a.click();
+    setTimeout(()=>{a.remove();URL.revokeObjectURL(url)},60000);
+    $('exportFeedback').textContent='Download requested. If nothing happens, use Share or Copy.';
+  };
+  $('copyData').onclick=async()=>{
+    try{if(!navigator.clipboard?.writeText)throw Error();await navigator.clipboard.writeText(json);$('exportFeedback').textContent='Copied JSON. Paste it into Files-compatible text editor or this chat if you want to share it.';}
+    catch{const t=$('exportText');t.focus();t.select();t.setSelectionRange(0,t.value.length);let copied=false;try{copied=document.execCommand('copy')}catch{}$('exportFeedback').textContent=copied?'Copied JSON.':'JSON selected. Use the iOS Copy command.';}
+  };
 }
+$('saved').onchange=()=>restoreRecording(savedSessions.find(s=>s.started_at===$('saved').value));
+$('closeExport').onclick=()=>{$('exportPanel').hidden=true;};
+refreshArchive(true).catch(()=>{$('backupInfo').textContent='Saved recordings unavailable. Export before leaving.';});
 $('connect').onclick=()=>connect(false);$('scanAll').onclick=()=>connect(true);$('demo').onclick=startDemo;$('disconnect').onclick=()=>disconnect();$('start').onclick=experiment;$('stop').onclick=()=>stopExperiment();$('export').onclick=exportTrials;
 if(!navigator.bluetooth)setStatus('disconnected','Bluetooth is unavailable here. Open this HTTPS site in desktop Chrome, or try the synthetic demo.');
 else setStatus('disconnected','Power on your Muse 2 and disconnect it from the phone app. Your browser will ask you to select a Bluetooth device.');
