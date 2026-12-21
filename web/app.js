@@ -1,4 +1,4 @@
-import { MuseConnection, CHANNELS, HZ, packetGap } from './muse.js';
+import { MuseConnection, CHANNELS, HZ, packetGap } from './muse.js?v=2';
 const $=id=>document.getElementById(id);
 const colors=['#327457','#345c9c','#ad783b','#9472a8'];
 const channels=CHANNELS.map((name,i)=>({name,color:colors[i],data:[],index:null,packets:0,lost:0,last:0}));
@@ -14,7 +14,7 @@ function setStatus(next,text){
   $('badge').className=next==='streaming'?(mode==='demo'?'demo':'live'):next==='error'?'alert':'';
   $('message').textContent=text;$('message').className='notice'+(next==='error'?' error':'');
   const active=['selecting','connecting','streaming','stopping'].includes(next);
-  $('connect').disabled=active||!navigator.bluetooth;$('demo').disabled=active;
+  $('connect').disabled=active||!navigator.bluetooth;$('scanAll').disabled=active||!navigator.bluetooth;$('demo').disabled=active;
   $('disconnect').disabled=!['connecting','streaming'].includes(next);
   $('start').disabled=next!=='streaming'||trialActive;$('stop').disabled=!trialActive;
   $('export').disabled=trialActive||!session?.trials.length;
@@ -43,7 +43,7 @@ async function disconnect(message='Disconnected.'){
   if(existing){setStatus('stopping','Closing Bluetooth connection…');await existing.disconnect();}
   mode=null;$('device').textContent='Not connected';setStatus('disconnected',message);
 }
-async function connect(){
+async function connect(scanAll=false){
   reset();mode='muse';const current=new MuseConnection({packet,state:(s,m)=>{
     if(connection!==current)return;
     if(s==='disconnected'){connection=null;mode=null;$('device').textContent='Not connected';if(trialActive)stopExperiment('Headset disconnected.');}
@@ -51,7 +51,7 @@ async function connect(){
   }});connection=current;
   try {
     // Called from the click handler; the Bluetooth chooser requires user activation.
-    await current.connect();
+    await current.connect(scanAll);
     if(connection!==current)return;
     $('device').textContent=current.device?.name||'Muse 2';
     if(status!=='streaming')timeoutTimer=setTimeout(async()=>{
@@ -61,8 +61,8 @@ async function connect(){
   } catch(e) {
     if(connection!==current)return;
     await current.disconnect();connection=null;mode=null;$('device').textContent='Not connected';
-    if(e.name==='NotFoundError')setStatus('disconnected','No headset selected. Try Connect Muse again.');
-    else setStatus('error',e.message+' Check Chrome Bluetooth permissions and that the phone app is closed.');
+    if(e?.name==='NotFoundError')setStatus('disconnected','No headset selected. Try Connect Muse again.');
+    else setStatus('error',(current.stage||'Connecting')+': '+(e?.message||String(e))+'. '+(!scanAll?'Try Scan all devices. ':'')+'Check Bluetooth permissions and that the Muse app is closed.');
   }
 }
 function startDemo(){
@@ -121,6 +121,6 @@ function exportTrials(){
   const blob=new Blob([JSON.stringify(session)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=url;a.download='muse-'+session.source+'-'+session.started_at.replaceAll(':','-')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-$('connect').onclick=connect;$('demo').onclick=startDemo;$('disconnect').onclick=()=>disconnect();$('start').onclick=experiment;$('stop').onclick=()=>stopExperiment();$('export').onclick=exportTrials;
+$('connect').onclick=()=>connect(false);$('scanAll').onclick=()=>connect(true);$('demo').onclick=startDemo;$('disconnect').onclick=()=>disconnect();$('start').onclick=experiment;$('stop').onclick=()=>stopExperiment();$('export').onclick=exportTrials;
 if(!navigator.bluetooth)setStatus('disconnected','Bluetooth is unavailable here. Open this HTTPS site in desktop Chrome, or try the synthetic demo.');
-else setStatus('disconnected','Power on your Muse 2 and disconnect it from the phone app. Chrome will ask you to select your bluetooth device.');
+else setStatus('disconnected','Power on your Muse 2 and disconnect it from the phone app. Your browser will ask you to select a Bluetooth device.');

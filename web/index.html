@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#f6f5f1"><title>Muse Lab</title><link rel="stylesheet" href="/style.css"></head>
 <body>
-<header><div class="brand"><div class="brand-mark" aria-hidden="true">∿</div><div><strong>Muse Lab</strong><span>EEG workspace</span></div></div><div id="badge" role="status"><i></i><span id="status">Disconnected</span></div></header>
+<header><div class="brand"><div class="brand-mark" aria-hidden="true">∿</div><div><strong>Muse Lab</strong><span>EEG workspace · v0.2</span></div></div><div id="badge" role="status"><i></i><span id="status">Disconnected</span></div></header>
 <main>
-  <div class="intro"><div><h1>Signal monitor</h1><p>Connect Muse 2 and capture raw brain activity.</p></div><div class="actions"><button id="demo" class="secondary">Try demo</button><button id="connect" class="primary">Connect Muse</button><button id="disconnect" class="secondary" disabled>Disconnect</button></div></div>
-  <div id="message" class="notice" role="status">Power on your Muse 2 and disconnect it from the phone app. Chrome will ask you to choose a Bluetooth device.</div>
+  <div class="intro"><div><h1>Signal monitor</h1><p>Connect Muse 2 and capture raw brain activity.</p></div><div class="actions"><button id="demo" class="secondary">Try demo</button><button id="connect" class="primary">Connect Muse</button><button id="scanAll" class="secondary">Scan all devices</button><button id="disconnect" class="secondary" disabled>Disconnect</button></div></div>
+  <div id="message" class="notice" role="status">Power on your Muse 2 and disconnect it from the phone app. Your browser will ask you to choose a Bluetooth device.</div>
   <div class="workspace">
   <section class="monitor panel"><div class="panel-heading"><div><h2>Live EEG</h2><p>Four channels · 5-second window</p></div><span class="frequency" id="frequency">256 Hz</span></div>
   <div id="traces"></div><div class="footnote"><span>Amplitude (µV) · dynamic scale</span><span id="count">0 packets</span></div></section>
@@ -16,4 +16,4 @@
   <p id="sessionInfo" class="muted">Connect a headset or use demo mode to begin.</p></section>
   </aside></div>
   <footer>Local by design. EEG stays in browser memory until you export it. <a href="https://github.com/shadman-a/muse-lab" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a></footer>
-</main><script type="module" src="/app.js"></script></body></html>
+</main><script type="module" src="/app.js?v=2"></script></body></html>

@@ -6,6 +6,8 @@ A local, exploratory experiment to see whether a Muse 2 EEG headband can disting
 
 Open https://muse-lab.hdhqqrc6jb.workers.dev in desktop Chrome. No backend or Python installation is required. Power on the Muse 2, close any competing Muse phone app, click **Connect Muse**, and select your headset in Chrome’s Bluetooth picker. Grant macOS Bluetooth permissions if prompted. Four EEG traces will appear; alternatively, choose **Try demo** for synthetic signals.
 
+On iOS, a Web Bluetooth-capable browser such as Bluefy may work. The simplified UUID-string picker includes a **Scan all devices** fallback; choose only your Muse. Mobile bridge compatibility is experimental.
+
 The browser version has a 24-trial randomized YES/NO collection experiment and local JSON export. Each recorded notification includes channel, 16-bit packet sequence, browser-relative arrival time, and 12 decoded samples in microvolts. Arrival timestamps are not exact acquisition times; use packet indices to align data. Browser exports are distinct from the Python NPZ pipeline. No EEG or personal data is uploaded to Cloudflare. The public static site contains no backend.
 
 Local development: `python3 -m http.server 8765 --bind 127.0.0.1 --directory web`, then open `http://localhost:8765` in Chrome. Run the protocol and fake Bluetooth tests with `node web-test.mjs`. Protocol reference: https://github.com/urish/muse-js and https://github.com/alexandrebarachant/muse-lsl.

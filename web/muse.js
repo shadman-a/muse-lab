@@ -1,6 +1,12 @@
 // Muse 2 classic BLE profile. Protocol references: muse-lsl and muse-js.
 // Packet layouts are implemented independently, without third-party runtime code.
-export const SERVICE = 0xfe8d;
+export const SERVICE = '0000fe8d-0000-1000-8000-00805f9b34fb';
+
+// iOS Web Bluetooth bridges may reject numeric UUIDs and mixed filter shapes.
+export function pickerOptions(scanAll=false) {
+  return scanAll ? {acceptAllDevices:true,optionalServices:[SERVICE]}
+    : {acceptAllDevices:false,filters:[{services:[SERVICE]}],optionalServices:[SERVICE]};
+}
 export const CHANNELS = ['TP9','AF7','AF8','TP10'];
 export const HZ = 256;
 export const uuid = n => '273e' + n.toString(16).padStart(4,'0') + '-4c4d-454d-96be-f03bac821358';
@@ -28,23 +34,26 @@ export class MuseConnection {
     this.channels=[]; this.closed=false;
     this.onDisconnect=()=>{if(!this.closed){this.closed=true;this.state('disconnected','Muse disconnected. Reconnect when ready.');}};
   }
-  async connect() {
+  async connect(scanAll=false) {
     if(!navigator.bluetooth) throw new Error('Web Bluetooth is unavailable. Open this site in desktop Chrome.');
-    this.state('selecting','Pick your Muse headset in Chrome.');
-    this.device=await navigator.bluetooth.requestDevice({
-      filters:[{services:[SERVICE]},{namePrefix:'Muse'},{namePrefix:'MUSE'}],
-      optionalServices:[SERVICE]
-    });
+    this.state('selecting','Pick your Muse headset in the Bluetooth chooser.');
+    this.stage='Selecting device';
+    this.device=await navigator.bluetooth.requestDevice(pickerOptions(scanAll));
     if(this.closed) return;
     this.device.addEventListener('gattserverdisconnected',this.onDisconnect);
     this.state('connecting','Connecting to '+(this.device.name||'Muse')+'…');
+    this.stage='Connecting to GATT';
+    if(scanAll && this.device.name && !/^muse/i.test(this.device.name)) throw new Error('Select your Muse headset, not another Bluetooth device.');
     const server=await this.device.gatt.connect();
     if(this.closed){server.disconnect();return;}
+    this.stage='Finding Muse service';
     const service=await server.getPrimaryService(SERVICE);
+    this.stage='Opening control characteristic';
     this.control=await service.getCharacteristic(uuid(1));
-    if(this.control.properties.notify || this.control.properties.indicate)
+    if(this.control.properties?.notify || this.control.properties?.indicate)
       await this.control.startNotifications();
     for(let i=0;i<4;i++){
+      this.stage='Subscribing to '+CHANNELS[i];
       const characteristic=await service.getCharacteristic(uuid(i+3));
       if(this.closed) return;
       const listener=e=>{
@@ -58,14 +67,15 @@ export class MuseConnection {
     }
     for(const command of ['h','s','p21','d']){
       if(this.closed) return;
+      this.stage='Starting stream ('+command+')';
       await this.command(command);
     }
   }
   async command(command) {
     if(!this.control) return;
     const bytes=encodeCommand(command), c=this.control;
-    if(c.properties.write && c.writeValueWithResponse) await c.writeValueWithResponse(bytes);
-    else if(c.properties.writeWithoutResponse && c.writeValueWithoutResponse) await c.writeValueWithoutResponse(bytes);
+    if(c.properties?.write && c.writeValueWithResponse) await c.writeValueWithResponse(bytes);
+    else if(c.properties?.writeWithoutResponse && c.writeValueWithoutResponse) await c.writeValueWithoutResponse(bytes);
     else await c.writeValue(bytes);
   }
   async disconnect(){
